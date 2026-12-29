@@ -76,7 +76,7 @@ Build an importable DocC bundle locally with a stable release version:
 make docs-release VERSION=1.0.1
 ```
 
-This creates `build/Mocksmith-Documentation-1.0.1.zip`. New GitHub releases include the same ZIP, containing `Mocksmith.doccarchive`, `MocksmithCombine.doccarchive`, `MocksmithTesting.doccarchive`, and `MocksmithXCTest.doccarchive` beneath a versioned top-level folder. Download and unzip the release asset, then open any `.doccarchive` in Xcode; it appears in Xcode's Imported Documentation browser.
+This creates `build/Mocksmith-Documentation-1.0.1.zip`, containing `Mocksmith.doccarchive`, `MocksmithCombine.doccarchive`, `MocksmithTesting.doccarchive`, and `MocksmithXCTest.doccarchive` beneath a versioned top-level folder. GitHub releases do not include this ZIP; build it locally, unzip it, then open any `.doccarchive` in Xcode, where it appears in Xcode's Imported Documentation browser.
 
 For progressive, runnable examples covering basic through advanced mocking, see the
 [samples guide](samples/README.md) or the site's [examples](https://modern-swift-dev.github.io/docs/mocksmith-swift/examples/).
@@ -149,7 +149,7 @@ Given(service).fetch(.any).willAnswer { key in
 }
 ```
 
-Synchronous answers receive normal arguments plus any nonescaping callbacks. Async answers receive only recordable arguments, and execute outside the mock's lock. Throwing answers use Swift's ordinary `throws` closure type; typed-throws witnesses still reject errors outside their declared failure type. `willAnswer` is available for property getters and argumentless members, including throwing `Void` methods; it is omitted for `rethrows` members and parameter packs. Noncopyable answer arguments are borrowed.
+Synchronous answers receive normal arguments plus any nonescaping callbacks. Async answers receive only recordable arguments, and execute outside the mock's lock. Throwing answers use Swift's ordinary `throws` closure type; typed-throws witnesses still reject errors outside their declared failure type. `willAnswer` is available for property getters and argumentless members, including throwing `Void` methods; it is omitted for synchronous nonthrowing `Void` methods (use `Perform` for those), for `rethrows` members, and for parameter packs. Noncopyable answer arguments are borrowed.
 
 Retained async methods, getters, and subscripts can defer completion with `willSuspend()`. The returned controller records calls and resumes them FIFO:
 
@@ -174,6 +174,19 @@ Given(service).fetch(.any)
 
 control.resume(with: result)
 ```
+
+Every stubbing method, with the outcome it registers. A `will...` method starts a sequence; the matching `then...` method appends to it, and the final outcome repeats. Not every member offers every method: throwing methods are the ones with `willThrow`, `Void` methods use `willSucceed`, and so on.
+
+| Start | Append | Outcome |
+| --- | --- | --- |
+| `willReturn` | `thenReturn` | Return each value in order. |
+| `willThrow` | `thenThrow` | Throw each error in order. |
+| `willSucceed` | `thenSucceed` | Return from a throwing `Void` member. |
+| `willProduce` | `thenProduce` | Produce a transient noncopyable value. |
+| `willAnswer` | `thenAnswer` | Compute the outcome from the invocation arguments. |
+| `willResolve` | `thenResolve` | Consume a `Result` value, success or failure. |
+| `willSuspend` | `thenSuspend` | Defer completion until the returned controller resumes the call. |
+| `willPublish` | (none) | Register a current-value Combine publisher and return its controller. |
 
 The runtime channel types now include ephemeral arguments: `MockMember<Arguments, Ephemeral, Output>` and `TransientMockMember<Arguments, Ephemeral, Output>`. Direct runtime users should pass `Void` when no nonescaping callback payload exists.
 
@@ -418,3 +431,9 @@ Use `.void` for setup mocks whose unstubbed nonthrowing `Void` requirements shou
 Distributed actors are unsupported. Protocol requirements cannot use opaque `some` results in Swift; `some` input parameters are supported when `some` is the whole parameter type, not nested as in `[some P]`. Mocksmith doesn't support noncopyable associated types and diagnoses them precisely. Parameter packs currently require one pack parameter, and named noncopyable types require `@MockNoncopyable`.
 
 Inherited protocol resolution requires ordinary, unconditional top-level Swift source reachable through the target's SwiftPM dependency graph. Binary XCFrameworks, SDK and precompiled modules, conditional declarations, macro-synthesized declarations, and dependency plugin-generated source are unsupported. Generic requirements with several noncopyable arguments require a named wrapper parameter. Transient requirements with nonescaping callbacks, nonescaping initializer and subscript closures, and settable parameter-pack subscripts remain excluded with targeted diagnostics.
+
+Known limits that are not planned to be removed:
+
+- With `--build-system native` on macOS, the bundled generator does not rerun when only file contents change, so tests can pass against stale mocks. Use the default build system, or build the generator from source with `MOCKSMITH_BUILD_GENERATOR_FROM_SOURCE=1`.
+- A subscript parameter has no argument label in Swift, so `subscript(i: Int)` is called as `mock[1]`; its selector is nevertheless spelled with the parameter name, as `subscript(i:)`, wherever a selector is shown.
+- An import guarded by a dependency's own compilation flag is not visible to the mock. Import the module in the child protocol's file instead.

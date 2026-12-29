@@ -9,7 +9,7 @@ Documentation
 
 # Build a mock from your protocol
 
-The guides cover package setup and the core call workflow. The generated API reference documents every public declaration in each library product.
+The guides cover package setup and the core call workflow. The generated API reference documents the public declarations in each library product; the `will...` and `then...` stubbing methods are listed in the README's stubbing table.
 
 ## Guides
 

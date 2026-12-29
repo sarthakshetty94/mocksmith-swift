@@ -88,8 +88,11 @@ import PackagePlugin
 
     /// Every local dependency, and the external modules imported by a scanned
     /// module: the target, local modules it imports, and external modules
-    /// already selected. SwiftPM and Xcode rerun the plugin after source edits
-    /// wherever the prebuilt generator runs, so the scan stays current.
+    /// already selected. Xcode reruns the plugin after source edits, but
+    /// SwiftPM's native build system does not rerun the bundled generator
+    /// when only file contents change, so under `--build-system native` on
+    /// macOS this scan can go stale; the default build system, or building
+    /// the generator from source, avoids that.
     private func importedModules(
         of currentModule: SourceModuleTarget,
         among sourceDependencies: [SourceModuleTarget],
